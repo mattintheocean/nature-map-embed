@@ -272,8 +272,10 @@
       return { w, kind, html, label:md.title || [text('.nature-map-number'), text('.nature-map-label')].join(' ').trim() || all,
                tag:md.tag || text('.nature-map-number'), tagLabel:md.tagLabel || text('.nature-map-label') };
     }).filter(m => isFinite(m.w[0]) && isFinite(m.w[1]));
-    // markers can come from Webflow Collection Lists inside the map; hide what's left of the lists
+    // markers can come from Webflow Collection Lists inside the map; hide what's left of the lists, and anything
+    // else authored inside the map (e.g. a Designer preview with tabs), so only the map shows and nothing is focusable
     el.querySelectorAll('.w-dyn-list').forEach(n => { n.style.display = 'none'; });
+    [...el.children].forEach(n => { n.style.display = 'none'; n.setAttribute('aria-hidden', 'true'); });
 
     el.classList.add('ngm');
     const cv = document.createElement('canvas');

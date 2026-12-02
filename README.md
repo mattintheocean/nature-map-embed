@@ -16,7 +16,7 @@ The map without the control panel, for a Webflow section.
 
 ```html
 <div class="nature-map" data-zoom="1" style="width:100%;height:100%;min-height:480px"></div>
-<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.1/nature-grid-embed.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.2/nature-grid-embed.js" defer></script>
 ```
 
 If more than one page uses the map, the `<script>` line can go in the site's footer code instead. The map only draws on the published site or in Preview, not in the Designer canvas.
@@ -58,7 +58,7 @@ Put one element with a `data-marker` attribute inside the map `div` for each mar
 
 ## Markers from the Webflow CMS
 
-Markers can come from Collection Lists placed inside the map. The map has to be a native Div Block with class `nature-map` (not an HTML Embed, which can't hold a Collection List), with its options as custom attributes. The script goes in the page's custom code before `</body>`. The map hides the lists once it has read them; in the Designer canvas they show as plain text, because the map only draws on the published site or in Preview.
+Markers can come from Collection Lists placed inside the map. The map has to be a native Div Block with class `nature-map` (not an HTML Embed, which can't hold a Collection List), with its options as custom attributes. The script goes in the page's custom code before `</body>`. The map hides the lists, and anything else placed inside the map element (such as a tabbed Designer preview), once it has read them; in the Designer canvas they show as plain text, because the map only draws on the published site or in Preview.
 
 **Map Statistics** collection, in a Collection List sorted by Order:
 - On the Collection Item, custom attributes `data-marker` = `stat`, and `data-lat` / `data-lng` bound to Latitude / Longitude.
@@ -106,5 +106,5 @@ From page code, `document.querySelector('.nature-map').__natureMap` exposes `set
 ## Releasing a change
 
 1. Edit `src/nature-grid-map.js`, run `./build.sh`, and check `test.html`.
-2. Commit, then tag a new version and push it: `git tag v2.0.2 && git push origin main v2.0.2`.
-3. Change the version (for example `@v2.0.1`) to the new tag in the Webflow embed and republish.
+2. Commit, then tag a new version and push it: `git tag v2.0.3 && git push origin main v2.0.3`.
+3. Change the version (for example `@v2.0.2`) to the new tag in the Webflow embed and republish.
