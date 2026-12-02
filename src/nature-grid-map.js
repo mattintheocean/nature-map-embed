@@ -15,6 +15,8 @@
  *   data-credit="off"          hide the data credit (only if it is credited elsewhere on the page)
  *   data-zoom-buttons="off"    hide the + / − buttons
  *   data-hint="…"              text of the hint beside the zoom buttons (default "Drag to move the map"); "off" hides it
+ *   data-picker                location picker for a form: a click drops a pin and fills the fields marked
+ *                              data-map-lat / data-map-lng (or the selectors in data-picker-lat / data-picker-lng)
  *
  * Markers: put elements with a data-marker attribute inside the map element. Each one becomes a marker at
  * data-lat / data-lng (or NZTM data-x / data-y), and its contents show in a card when the marker is clicked:
@@ -25,6 +27,9 @@
  *     <div class="nature-map-source">Optional source, e.g. <a href="…">Report name</a></div>
  *   </div>
  * The hover tag uses only the number and the label.
+ * data-marker="community" makes a community pin: a lime cell whose hover tag shows .nature-map-title, and whose card can
+ * hold .nature-map-image, .nature-map-type, .nature-map-title, .nature-map-org, .nature-map-text, .nature-map-place and
+ * a .nature-map-link. Markers can sit inside Webflow Collection Lists in the map element; the lists are hidden.
  */
 (function () {
   'use strict';
@@ -101,6 +106,18 @@
             10000000 + k0 * (M + N * t * (A*A/2 + (5 - T + 9*C + 4*C*C) * A**4 / 24 + (61 - 58*T + T*T + 600*C - 330*ep2) * A**6 / 720))];
   }
 
+  // NZTM -> lat/long, by Newton's method on toNZTM (six steps land well under a metre)
+  function fromNZTM(x, y) {
+    let lat = -36.85, lng = 174.76;
+    for (let i = 0; i < 6; i++) {
+      const d = 1e-5, [x0, y0] = toNZTM(lat, lng), [xa, ya] = toNZTM(lat + d, lng), [xb, yb] = toNZTM(lat, lng + d);
+      const j11 = (xa - x0) / d, j21 = (ya - y0) / d, j12 = (xb - x0) / d, j22 = (yb - y0) / d;
+      const det = j11 * j22 - j12 * j21, ex = x - x0, ey = y - y0;
+      lat += (j22 * ex - j12 * ey) / det; lng += (j11 * ey - j21 * ex) / det;
+    }
+    return [lat, lng];
+  }
+
   // ---------- seeded perlin noise ----------
   function makeNoise(seed) {
     let s = seed >>> 0;
@@ -171,6 +188,18 @@
   text-transform:uppercase; letter-spacing:.02em; transition:max-width .3s ease, opacity .2s, margin .3s; }
 .ngm-marker:hover .ngm-tag-label, .ngm-marker:focus-visible .ngm-tag-label { max-width:310px; opacity:1; margin-left:10px; }
 .ngm-active .ngm-tag { opacity:0; }
+/* community pins: a lime cell with a dark cross and a soft glow, the same size as the statistics; the name shows on hover */
+.ngm-community .ngm-cell { background:#e4f97a; box-shadow:0 0 0 4px rgba(228,249,122,.35), 0 0 16px 4px rgba(228,249,122,.7); }
+.ngm-community .ngm-cell::before, .ngm-community .ngm-cell::after { background:#0f3b2a; }
+.ngm-active.ngm-community .ngm-cell { background:#0f3b2a; }
+.ngm-active.ngm-community .ngm-cell::before, .ngm-active.ngm-community .ngm-cell::after { background:#e4f97a; }
+.ngm-community .ngm-tag { display:block; max-width:310px; overflow:hidden; text-overflow:ellipsis; padding:7px 10px; background:#e4f97a;
+  color:#0f3b2a; font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; opacity:0; pointer-events:none; }
+.ngm-community:hover .ngm-tag, .ngm-community:focus-visible .ngm-tag { opacity:1; }
+.ngm-active.ngm-community .ngm-tag { opacity:0; }
+.ngm-pick { pointer-events:none; }
+.ngm-pick .ngm-cell { --s:28px; }
+.ngm-picking canvas { cursor:crosshair; }
 @keyframes ngm-pulse { 0% { transform:scale(1); opacity:.9; } 70%, 100% { transform:scale(2); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .ngm-pulse { animation:none; opacity:0; } }
 .ngm-card { position:absolute; left:0; top:0; box-sizing:border-box; width:min(300px, calc(100% - 16px)); padding:36px 28px 28px;
@@ -183,6 +212,16 @@
 .ngm-card .nature-map-source { font-size:11px; line-height:1.4; color:#6e6a60; margin:16px 0 0; }
 .ngm-card .nature-map-source a { color:inherit; text-decoration:underline; text-underline-offset:2px; }
 .ngm-card .nature-map-source a:hover { color:#111; }
+.ngm-card-community { text-align:left; padding:28px 24px 22px; }
+.ngm-card .nature-map-image { display:block; width:calc(100% + 48px); max-width:none; height:140px; object-fit:cover; margin:-28px -24px 18px; }
+.ngm-card .nature-map-type { display:inline-block; margin:0 0 12px; padding:4px 8px; border-radius:3px; background:#0f3b2a; color:#fbf8f1;
+  font-size:11px; line-height:1.2; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.ngm-card .nature-map-title { font-size:20px; line-height:1.2; font-weight:800; letter-spacing:-.01em; }
+.ngm-card .nature-map-org { margin:6px 0 0; font-size:12px; line-height:1.35; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#3d5a4c; }
+.ngm-card .nature-map-place { margin:12px 0 0; font-size:12px; color:#6e6a60; }
+.ngm-card .nature-map-link { display:inline-block; margin:16px 0 0; font-size:13px; font-weight:700; color:#0f3b2a; text-decoration:underline;
+  text-underline-offset:2px; }
+.ngm-card-community .ngm-close { background:#fbf8f1; border-radius:50%; }
 .ngm-close { position:absolute; top:6px; right:6px; width:28px; height:28px; padding:0; margin:0; border:0; background:none;
   color:#666; font:400 20px/28px system-ui, sans-serif; cursor:pointer; }
 .ngm-close:hover { color:#111; }
@@ -214,10 +253,18 @@
       const md = m.dataset;
       const w = md.lat !== undefined && md.lng !== undefined ? toNZTM(+md.lat, +md.lng) : [+md.x, +md.y];
       const text = sel => { const t = m.querySelector(sel); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
-      return { w, html:m.innerHTML, label:md.title || [text('.nature-map-number'), text('.nature-map-label')].join(' ').trim()
-                 || m.textContent.replace(/\s+/g, ' ').trim(),
+      const kind = md.marker === 'community' || md.kind === 'community' ? 'community' : 'stat';
+      const all = m.textContent.replace(/\s+/g, ' ').trim();
+      if (kind === 'community') {
+        const title = text('.nature-map-title'), org = text('.nature-map-org');
+        return { w, kind, html:m.innerHTML, label:md.title || [title, org].filter(Boolean).join(', ') || all,
+                 tag:md.tag || title || org, tagLabel:'' };
+      }
+      return { w, kind, html:m.innerHTML, label:md.title || [text('.nature-map-number'), text('.nature-map-label')].join(' ').trim() || all,
                tag:md.tag || text('.nature-map-number'), tagLabel:md.tagLabel || text('.nature-map-label') };
     }).filter(m => isFinite(m.w[0]) && isFinite(m.w[1]));
+    // markers can come from Webflow Collection Lists inside the map; hide what's left of the lists
+    el.querySelectorAll('.w-dyn-list').forEach(n => { n.style.display = 'none'; });
 
     el.classList.add('ngm');
     const cv = document.createElement('canvas');
@@ -375,10 +422,11 @@
     let openIdx = -1;
     const markers = markerSrc.map((m, i) => {
       // a grid cell, plus a tag with the number that expands to show the label on hover
-      const b = Object.assign(document.createElement('button'), { type:'button', className:'ngm-marker' });
+      const b = Object.assign(document.createElement('button'), { type:'button',
+        className:'ngm-marker' + (m.kind === 'community' ? ' ngm-community' : '') });
       b.setAttribute('aria-label', m.label);
       const cell = b.appendChild(Object.assign(document.createElement('span'), { className:'ngm-cell' }));
-      cell.appendChild(Object.assign(document.createElement('span'), { className:'ngm-pulse' }));
+      if (m.kind !== 'community') cell.appendChild(Object.assign(document.createElement('span'), { className:'ngm-pulse' }));
       if (m.tag) {
         const tag = b.appendChild(Object.assign(document.createElement('span'), { className:'ngm-tag', textContent:m.tag }));
         if (m.tagLabel) tag.appendChild(Object.assign(document.createElement('span'), { className:'ngm-tag-label', textContent:m.tagLabel }));
@@ -387,12 +435,33 @@
       layer.appendChild(b);
       return { ...m, b, sx:0, sy:0, on:false };
     });
-    if (markers.length) { layer.appendChild(card); el.appendChild(layer); }
+    // picker: a click on the map drops a pin and writes its lat / long into form fields (for the submission form)
+    const picker = d.picker !== undefined ? { w:null, b:document.createElement('span') } : null;
+    if (picker) {
+      el.classList.add('ngm-picking');
+      picker.b.className = 'ngm-marker ngm-community ngm-pick';
+      picker.b.appendChild(Object.assign(document.createElement('span'), { className:'ngm-cell' }));
+      picker.b.style.display = 'none';
+      layer.appendChild(picker.b);
+    }
+    function pick(sx, sy) {
+      picker.w = toWorld(sx, sy);
+      const [lat, lng] = fromNZTM(picker.w[0], picker.w[1]);
+      const set = (sel, v) => document.querySelectorAll(sel).forEach(f => {
+        f.value = v.toFixed(5);
+        f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true }));
+      });
+      set(d.pickerLat || '[data-map-lat]', lat); set(d.pickerLng || '[data-map-lng]', lng);
+      el.dispatchEvent(new CustomEvent('naturemap:pick', { detail:{ lat, lng }, bubbles:true }));
+      placeMarkers();
+    }
+    if (markers.length || picker) { layer.appendChild(card); el.appendChild(layer); }
 
     function openCard(i) {
       if (openIdx >= 0) markers[openIdx].b.classList.remove('ngm-active');
       openIdx = i;
       cardBody.innerHTML = markers[i].html;
+      card.classList.toggle('ngm-card-community', markers[i].kind === 'community');
       card.setAttribute('aria-label', markers[i].label);
       markers[i].b.classList.add('ngm-active');
       placeMarkers();
@@ -413,7 +482,7 @@
     // markers sit centred on the grid cell that holds their point, 1.25 cells in size
     const MARKER_SCALE = 1.25;
     function placeMarkers() {
-      if (!markers.length) return;
+      if (!markers.length && !picker) return;
       const m = cs * view.mpp, size = Math.round(Math.max(14, cs - 2) * MARKER_SCALE), hit = Math.max(44, size + 12);
       for (const mk of markers) {
         const cx = (Math.floor(mk.w[0] / m) + 0.5) * m, cy = (Math.floor(mk.w[1] / m) + 0.5) * m;
@@ -427,6 +496,12 @@
         s.setProperty('--w', Math.max(3, Math.round(cfg.weight * cs * MARKER_SCALE)) + 'px');
         s.display = mk.on ? '' : 'none';
         mk.b.classList.toggle('ngm-flip', mk.sx > W - 250);   // tag on the left near the right edge
+      }
+      if (picker && picker.w) {
+        const cx = (Math.floor(picker.w[0] / m) + 0.5) * m, cy = (Math.floor(picker.w[1] / m) + 0.5) * m, s = picker.b.style;
+        s.display = ''; s.width = s.height = hit + 'px';
+        s.left = ((cx - view.cx) / view.mpp + W/2 - hit/2) + 'px'; s.top = ((view.cy - cy) / view.mpp + H/2 - hit/2) + 'px';
+        s.setProperty('--s', size + 'px');
       }
       if (openIdx < 0) return;
       const mk = markers[openIdx];
@@ -532,7 +607,7 @@
       if (!pts.has(e.pointerId)) return;
       // a click on the map (no drag) closes the info card
       const [x, y] = local(e);
-      if (drag && pts.size === 1 && Math.hypot(x - drag.x, y - drag.y) < 5) closeCard();
+      if (drag && pts.size === 1 && Math.hypot(x - drag.x, y - drag.y) < 5) { if (picker) pick(x, y); else closeCard(); }
       pts.delete(e.pointerId); startGesture();
       if (e.pointerType === 'touch' && !pts.size) leaveLens();
     };

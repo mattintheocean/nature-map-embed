@@ -16,7 +16,7 @@ The map without the control panel, for a Webflow section.
 
 ```html
 <div class="nature-map" data-zoom="1" style="width:100%;height:100%;min-height:480px"></div>
-<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v1.8.2/nature-grid-embed.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.0/nature-grid-embed.js" defer></script>
 ```
 
 If more than one page uses the map, the `<script>` line can go in the site's footer code instead. The map only draws on the published site or in Preview, not in the Designer canvas.
@@ -56,6 +56,24 @@ Put one element with a `data-marker` attribute inside the map `div` for each mar
 - `data-title` on a marker sets its screen-reader label, which otherwise comes from its text.
 - Clicking the map, the × or pressing Esc closes the card. Only one card is open at a time.
 
+## Markers from the Webflow CMS
+
+Markers can come from Collection Lists placed inside the map. The map has to be a native Div Block with class `nature-map` (not an HTML Embed, which can't hold a Collection List), with its options as custom attributes. The script goes in the page's custom code before `</body>`. The map hides the lists once it has read them; in the Designer canvas they show as plain text, because the map only draws on the published site or in Preview.
+
+**Map Statistics** collection, in a Collection List sorted by Order:
+- On the Collection Item, custom attributes `data-marker` = `stat`, and `data-lat` / `data-lng` bound to Latitude / Longitude.
+- Inside it, text bound to Number (`nature-map-number`), Label (`nature-map-label`) and Context (`nature-map-text`, visible when set).
+
+**Community Pins** collection:
+- On the Collection Item, `data-marker` = `community`, and `data-lat` / `data-lng` bound to Latitude / Longitude.
+- Inside it: Photo (`nature-map-image`), Type of work (`nature-map-type`), Name (`nature-map-title`), Organisation (`nature-map-org`), Description (`nature-map-text`), Place (`nature-map-place`) and a link to Website (`nature-map-link`). Give the photo and link conditional visibility.
+- Community pins are lime cells with a dark cross, the same size as the statistics. Their hover tag shows the project name, and their card is left-aligned.
+- A Collection List shows at most 100 items.
+
+## Location picker for the submission form
+
+A second map with the `data-picker` attribute (for example with `data-frame="region"`) works as a location picker. Clicking it drops a pin and fills any inputs with the custom attribute `data-map-lat` / `data-map-lng`. Make those native form inputs `readonly`, so the coordinates arrive with the form submission. `data-picker-lat` / `data-picker-lng` on the map can point at other inputs with a CSS selector. The map also fires a `naturemap:pick` event with the lat / long.
+
 ## Options
 
 Set these as attributes on the `div`, for example `data-recovery="0.3"`:
@@ -83,5 +101,5 @@ From page code, `document.querySelector('.nature-map').__natureMap` exposes `set
 ## Releasing a change
 
 1. Edit `src/nature-grid-map.js`, run `./build.sh`, and check `test.html`.
-2. Commit, then tag a new version and push it: `git tag v1.8.3 && git push origin main v1.8.3`.
-3. Change the version (for example `@v1.8.2`) to the new tag in the Webflow embed and republish.
+2. Commit, then tag a new version and push it: `git tag v2.0.1 && git push origin main v2.0.1`.
+3. Change the version (for example `@v2.0.0`) to the new tag in the Webflow embed and republish.
