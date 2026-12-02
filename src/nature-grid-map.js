@@ -30,6 +30,7 @@
  * data-marker="community" makes a community pin: a lime cell whose hover tag shows .nature-map-title, and whose card can
  * hold .nature-map-image, .nature-map-type, .nature-map-title, .nature-map-org, .nature-map-text, .nature-map-place and
  * a .nature-map-link. Markers can sit inside Webflow Collection Lists in the map element; the lists are hidden.
+ * Inside a marker, elements with a map-cms-* class (e.g. map-cms-meta) show only in the Designer preview, not in the card.
  */
 (function () {
   'use strict';
@@ -206,6 +207,10 @@
   background:#f9f6ee; color:#111; text-align:center; box-shadow:0 10px 30px rgba(20,90,60,.18); pointer-events:auto;
   visibility:hidden; opacity:0; transform:translateY(6px) scale(.97); transition:opacity .18s, transform .18s, visibility 0s .18s; }
 .ngm-card.ngm-open { visibility:visible; opacity:1; transform:none; transition:opacity .18s, transform .18s; }
+/* reset: Webflow styles on the nature-map-* classes (e.g. for the Designer preview) don't carry into the card */
+.ngm-card [class*="nature-map-"] { margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:inherit;
+  font-family:inherit; font-size:inherit; font-weight:inherit; font-style:normal; line-height:inherit; letter-spacing:normal;
+  text-transform:none; text-align:inherit; width:auto; height:auto; max-width:none; min-width:0; min-height:0; opacity:1; }
 .ngm-card .nature-map-number { font-size:64px; line-height:1; font-weight:800; letter-spacing:-.03em; margin:0 0 20px; }
 .ngm-card .nature-map-label { font-size:13px; line-height:1.35; font-weight:700; text-transform:uppercase; letter-spacing:.01em; }
 .ngm-card .nature-map-text { font-size:14px; line-height:1.45; margin:14px 0 0; }
@@ -254,13 +259,17 @@
       const w = md.lat !== undefined && md.lng !== undefined ? toNZTM(+md.lat, +md.lng) : [+md.x, +md.y];
       const text = sel => { const t = m.querySelector(sel); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
       const kind = md.marker === 'community' || md.kind === 'community' ? 'community' : 'stat';
+      // elements with a map-cms-* class are for the Designer preview only, so they stay out of the card
+      const copy = m.cloneNode(true);
+      copy.querySelectorAll('[class*="map-cms-"]').forEach(n => n.remove());
+      const html = copy.innerHTML;
       const all = m.textContent.replace(/\s+/g, ' ').trim();
       if (kind === 'community') {
         const title = text('.nature-map-title'), org = text('.nature-map-org');
-        return { w, kind, html:m.innerHTML, label:md.title || [title, org].filter(Boolean).join(', ') || all,
+        return { w, kind, html, label:md.title || [title, org].filter(Boolean).join(', ') || all,
                  tag:md.tag || title || org, tagLabel:'' };
       }
-      return { w, kind, html:m.innerHTML, label:md.title || [text('.nature-map-number'), text('.nature-map-label')].join(' ').trim() || all,
+      return { w, kind, html, label:md.title || [text('.nature-map-number'), text('.nature-map-label')].join(' ').trim() || all,
                tag:md.tag || text('.nature-map-number'), tagLabel:md.tagLabel || text('.nature-map-label') };
     }).filter(m => isFinite(m.w[0]) && isFinite(m.w[1]));
     // markers can come from Webflow Collection Lists inside the map; hide what's left of the lists

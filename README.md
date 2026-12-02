@@ -16,7 +16,7 @@ The map without the control panel, for a Webflow section.
 
 ```html
 <div class="nature-map" data-zoom="1" style="width:100%;height:100%;min-height:480px"></div>
-<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.0/nature-grid-embed.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.1/nature-grid-embed.js" defer></script>
 ```
 
 If more than one page uses the map, the `<script>` line can go in the site's footer code instead. The map only draws on the published site or in Preview, not in the Designer canvas.
@@ -70,6 +70,11 @@ Markers can come from Collection Lists placed inside the map. The map has to be 
 - Community pins are lime cells with a dark cross, the same size as the statistics. Their hover tag shows the project name, and their card is left-aligned.
 - A Collection List shows at most 100 items.
 
+**Styling the Designer preview.** The lists only show in the Designer, so they can be styled as a tidy board of cards for whoever edits the site:
+- Style the Collection List wrapper, the Collection List (for example a grid) and the Collection Items with their own classes, such as `map-cms-preview` and `map-cms-card`. The map only copies what's inside each item into its card, so none of this reaches the map.
+- Styles on the `nature-map-*` classes don't carry into the card either: the card resets colour, background, padding, borders and type on them.
+- Inside an item, anything with a `map-cms-*` class (for example `map-cms-meta` showing the coordinates) shows only in the Designer, not in the card.
+
 ## Location picker for the submission form
 
 A second map with the `data-picker` attribute (for example with `data-frame="region"`) works as a location picker. Clicking it drops a pin and fills any inputs with the custom attribute `data-map-lat` / `data-map-lng`. Make those native form inputs `readonly`, so the coordinates arrive with the form submission. `data-picker-lat` / `data-picker-lng` on the map can point at other inputs with a CSS selector. The map also fires a `naturemap:pick` event with the lat / long.
@@ -101,5 +106,5 @@ From page code, `document.querySelector('.nature-map').__natureMap` exposes `set
 ## Releasing a change
 
 1. Edit `src/nature-grid-map.js`, run `./build.sh`, and check `test.html`.
-2. Commit, then tag a new version and push it: `git tag v2.0.1 && git push origin main v2.0.1`.
-3. Change the version (for example `@v2.0.0`) to the new tag in the Webflow embed and republish.
+2. Commit, then tag a new version and push it: `git tag v2.0.2 && git push origin main v2.0.2`.
+3. Change the version (for example `@v2.0.1`) to the new tag in the Webflow embed and republish.
