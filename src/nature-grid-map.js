@@ -535,11 +535,25 @@
     // ---------- view ----------
     const toWorld = (sx, sy) => [view.cx + (sx - W/2) * view.mpp, view.cy - (sy - H/2) * view.mpp];
     // keep the whole view inside the land cover extent, so the edge of the data never shows
+    // parts of the map covered by overlays (e.g. a form panel), from CSS custom properties on the map element:
+    // --map-inset-left / -right / -top / -bottom, in px. The map frames and clamps to the visible area.
+    let ins = { l:0, r:0, t:0, b:0 };
+    let slack = { l:0, r:0, t:0, b:0 };            // how far setView() may leave the view past the data edge
+    function readInsets() {
+      const cs = getComputedStyle(el), n = p => Math.max(0, parseFloat(cs.getPropertyValue(p)) || 0);
+      ins = { l:n('--map-inset-left'), r:n('--map-inset-right'), t:n('--map-inset-top'), b:n('--map-inset-bottom') };
+      if (ins.l + ins.r > W - 80) ins.l = ins.r = 0;
+      if (ins.t + ins.b > H - 80) ins.t = ins.b = 0;
+    }
     function clampView() {
       view.mpp = Math.min(maxMpp, Math.max(MIN_MPP, view.mpp));
-      const hw = W/2 * view.mpp, hh = H/2 * view.mpp;
-      view.cx = Math.min(EXTENT.x1 - hw, Math.max(EXTENT.x0 + hw, view.cx));
-      view.cy = Math.min(EXTENT.y1 - hh, Math.max(EXTENT.y0 + hh, view.cy));
+      const hw = W/2 * view.mpp, hh = H/2 * view.mpp, m = view.mpp;
+      const x0 = EXTENT.x0 + hw - ins.l * m, x1 = EXTENT.x1 - hw + ins.r * m;
+      const y0 = EXTENT.y0 + hh - ins.b * m, y1 = EXTENT.y1 - hh + ins.t * m;
+      view.cx = Math.min(x1 + slack.r, Math.max(x0 - slack.l, view.cx));
+      view.cy = Math.min(y1 + slack.t, Math.max(y0 - slack.b, view.cy));
+      // slack only ever shrinks: a view handed over past the edge eases back in as the visitor moves it
+      slack = { l:Math.max(0, x0 - view.cx), r:Math.max(0, view.cx - x1), b:Math.max(0, y0 - view.cy), t:Math.max(0, view.cy - y1) };
       if (zoomIn) { zoomIn.disabled = view.mpp <= MIN_MPP * 1.001; zoomOut.disabled = view.mpp >= maxMpp * 0.999; }
     }
     function fitFrame() {
@@ -548,13 +562,17 @@
         const xs = markers.map(m => m.w[0]), ys = markers.map(m => m.w[1]);
         const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
         const PAD = 48, TAG = 138;
-        view.mpp = Math.max((x1 - x0) / Math.max(1, W - 2*PAD - TAG), (y1 - y0) / Math.max(1, H - 2*PAD), MIN_MPP) / cfg.zoom;
-        view.cx = (x0 + x1) / 2 + TAG/2 * view.mpp; view.cy = (y0 + y1) / 2;
+        const Wv = W - ins.l - ins.r, Hv = H - ins.t - ins.b;
+        view.mpp = Math.max((x1 - x0) / Math.max(1, Wv - 2*PAD - TAG), (y1 - y0) / Math.max(1, Hv - 2*PAD), MIN_MPP) / cfg.zoom;
+        view.cx = (x0 + x1) / 2 + TAG/2 * view.mpp - (ins.l - ins.r) / 2 * view.mpp;
+        view.cy = (y0 + y1) / 2 + (ins.t - ins.b) / 2 * view.mpp;
         return;
       }
-      const f = FRAMES[cfg.frame] || FRAMES.city;
-      view.cx = (f.x0 + f.x1) / 2; view.cy = (f.y0 + f.y1) / 2;
-      view.mpp = Math.max((f.x1 - f.x0) / W, (f.y1 - f.y0) / H) / cfg.zoom;   // zoom 1 fits the frame, 2 is twice as close
+      const f = FRAMES[cfg.frame] || FRAMES.city, Wv = W - ins.l - ins.r, Hv = H - ins.t - ins.b;
+      view.mpp = Math.max((f.x1 - f.x0) / Wv, (f.y1 - f.y0) / Hv) / cfg.zoom;   // zoom 1 fits the frame, 2 is twice as close
+      // centre the frame in the visible area, not under an overlay
+      view.cx = (f.x0 + f.x1) / 2 - (ins.l - ins.r) / 2 * view.mpp;
+      view.cy = (f.y0 + f.y1) / 2 + (ins.t - ins.b) / 2 * view.mpp;
     }
     // zoom about a screen point, keeping the world point under it fixed
     function zoomAt(mpp, sx, sy) {
@@ -571,7 +589,8 @@
       W = r.width; H = r.height;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      maxMpp = Math.min((EXTENT.x1 - EXTENT.x0) / W, (EXTENT.y1 - EXTENT.y0) / H);
+      readInsets();
+      maxMpp = Math.min((EXTENT.x1 - EXTENT.x0) / (W - ins.l - ins.r), (EXTENT.y1 - EXTENT.y0) / (H - ins.t - ins.b));
       if (!touched) fitFrame();                     // refit until the visitor has moved the map
       clampView(); sampleGrid(); draw();
     }
@@ -677,7 +696,36 @@
 
     const api = {
       setRecovery(v) { cfg.recovery = Math.min(1, Math.max(0, +v)); schedule(); },
-      resetView() { touched = false; fitFrame(); clampView(); schedule(); },
+      resetView() { touched = false; slack = { l:0, r:0, t:0, b:0 }; resize(); },        // also re-reads the --map-inset-* overlay insets
+      // the current view, and a way to put it back: { cx, cy } world centre (NZTM), mpp metres per screen px.
+      // Used to keep the map exactly in place when it moves between pages.
+      getView() { return { cx:view.cx, cy:view.cy, mpp:view.mpp }; },
+      setView(v) {
+        cancelAnimationFrame(anim); touched = true;
+        if (+v.mpp > 0) view.mpp = +v.mpp;
+        if (isFinite(v.cx)) view.cx = +v.cx;
+        if (isFinite(v.cy)) view.cy = +v.cy;
+        slack = { l:Infinity, r:Infinity, t:Infinity, b:Infinity };   // keep it exactly, even past the edge
+        resize();                                        // re-reads insets, clamps and draws straight away
+      },
+      // glide to a view (e.g. back to where it started); resolves when it gets there
+      flyTo(v, ms = 500) {
+        cancelAnimationFrame(anim); touched = true;
+        const a = { cx:view.cx, cy:view.cy, mpp:view.mpp };
+        const b = { cx:isFinite(v.cx) ? +v.cx : a.cx, cy:isFinite(v.cy) ? +v.cy : a.cy, mpp:+v.mpp > 0 ? +v.mpp : a.mpp };
+        return new Promise(done => {
+          const t0 = performance.now();
+          const step = now => {
+            const t = ms > 0 ? Math.min(1, (now - t0) / ms) : 1, e = t < .5 ? 4*t*t*t : 1 - Math.pow(2 - 2*t, 3) / 2;
+            view.mpp = a.mpp * Math.pow(b.mpp / a.mpp, e);
+            view.cx = a.cx + (b.cx - a.cx) * e; view.cy = a.cy + (b.cy - a.cy) * e;
+            slack = { l:Infinity, r:Infinity, t:Infinity, b:Infinity };   // the target may sit past the edge
+            clampView(); sampleGrid(); draw();
+            if (t < 1) anim = requestAnimationFrame(step); else done();
+          };
+          anim = requestAnimationFrame(step);
+        });
+      },
       openMarker(i) { if (markers[i]) openCard(i); },
       closeMarker() { closeCard(); },
     };

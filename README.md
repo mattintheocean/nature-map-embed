@@ -16,7 +16,7 @@ The map without the control panel, for a Webflow section.
 
 ```html
 <div class="nature-map" data-zoom="1" style="width:100%;height:100%;min-height:480px"></div>
-<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.0.2/nature-grid-embed.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.1.0/nature-grid-embed.js" defer></script>
 ```
 
 If more than one page uses the map, the `<script>` line can go in the site's footer code instead. The map only draws on the published site or in Preview, not in the Designer canvas.
@@ -101,10 +101,24 @@ Set these as attributes on the `div`, for example `data-recovery="0.3"`:
 
 The data credit is required by the CC BY 4.0 licence on the LCDB and Stats NZ data.
 
-From page code, `document.querySelector('.nature-map').__natureMap` exposes `setRecovery(0..1)`, `resetView()`, `openMarker(index)` and `closeMarker()`. For example, `setRecovery` could be tied to page scroll.
+## Overlays on the map
+
+When a panel sits over part of the map (for example a form on the left), set how much it covers as CSS custom properties on the map element, in px: `--map-inset-left`, `--map-inset-right`, `--map-inset-top` and `--map-inset-bottom`. The map then frames its starting view in the visible area and lets it pan so the covered edge can still be seen. Call `resetView()` after changing them.
+
+## From page code
+
+`document.querySelector('.nature-map').__natureMap` exposes:
+
+- `setRecovery(0..1)`, for example tied to page scroll
+- `resetView()`, back to the starting view (also re-reads the overlay insets)
+- `openMarker(index)` and `closeMarker()`
+- `getView()` and `setView({ cx, cy, mpp })`, the view centre (NZTM metres) and metres per screen pixel. Used to keep the map in exactly the same place when it moves between pages
+- `flyTo({ cx, cy, mpp }, ms)`, a smooth move to a view, returning a promise
+
+The site's page transition (home map to the Add your mahi page) uses `getView`, `setView` and `flyTo`.
 
 ## Releasing a change
 
 1. Edit `src/nature-grid-map.js`, run `./build.sh`, and check `test.html`.
-2. Commit, then tag a new version and push it: `git tag v2.0.3 && git push origin main v2.0.3`.
-3. Change the version (for example `@v2.0.2`) to the new tag in the Webflow embed and republish.
+2. Commit, then tag a new version and push it: `git tag v2.1.1 && git push origin main v2.1.1`.
+3. Change the version (for example `@v2.1.0`) to the new tag in the Webflow embed and republish.
