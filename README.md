@@ -16,7 +16,7 @@ The map without the control panel, for a Webflow section.
 
 ```html
 <div class="nature-map" data-zoom="1" style="width:100%;height:100%;min-height:480px"></div>
-<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.1.0/nature-grid-embed.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mattintheocean/nature-map-embed@v2.2.0/nature-grid-embed.js" defer></script>
 ```
 
 If more than one page uses the map, the `<script>` line can go in the site's footer code instead. The map only draws on the published site or in Preview, not in the Designer canvas.
@@ -98,8 +98,13 @@ Set these as attributes on the `div`, for example `data-recovery="0.3"`:
 | `data-hint` | `Drag to move the map` | Hint beside the zoom buttons, which fades once the map is dragged. Set your own text, or `off` to hide it |
 | `data-zoom-buttons` | on | Set to `off` to hide + and − |
 | `data-credit` | on | Set to `off` only if the data is credited elsewhere on the page |
+| `data-gestures` | (off) | `cooperative`: on touch screens one finger scrolls the page and two fingers move the map, with a short message if someone drags with one finger. Use it on a map in a scrolling page, not on a full-screen map |
 
 The data credit is required by the CC BY 4.0 licence on the LCDB and Stats NZ data.
+
+## On phones
+
+On a touch screen where the map is narrower than 600px, the map switches to a calmer phone mode: no zoom buttons (pinch instead), and the statistic markers show without their number tags until the map is zoomed in about twice, so they don't crowd or overlap. Tapping a marker still opens its card. The starting view also fits the markers without leaving room for the tags.
 
 ## Overlays on the map
 
@@ -120,5 +125,5 @@ The site's page transition (home map to the Add your mahi page) uses `getView`, 
 ## Releasing a change
 
 1. Edit `src/nature-grid-map.js`, run `./build.sh`, and check `test.html`.
-2. Commit, then tag a new version and push it: `git tag v2.1.1 && git push origin main v2.1.1`.
-3. Change the version (for example `@v2.1.0`) to the new tag in the Webflow embed and republish.
+2. Commit, then tag a new version and push it: `git tag v2.2.1 && git push origin main v2.2.1`.
+3. Change the version (for example `@v2.2.0`) to the new tag in the Webflow embed and republish.

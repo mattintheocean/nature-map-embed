@@ -202,6 +202,16 @@
 .ngm-pick .ngm-cell { --s:28px; }
 .ngm-picking canvas { cursor:crosshair; }
 @keyframes ngm-pulse { 0% { transform:scale(1); opacity:.9; } 70%, 100% { transform:scale(2); opacity:0; } }
+/* phones (compact): no zoom buttons (pinch instead), and the statistic tags wait until the map is zoomed in */
+.ngm-compact .ngm-zoom { display:none; }
+.ngm-compact .ngm-zoom + .ngm-hint { left:12px; }
+.ngm-notags .ngm-marker:not(.ngm-community) .ngm-tag { opacity:0; pointer-events:none; }
+/* cooperative gestures (data-gestures="cooperative"): one finger scrolls the page, two fingers move the map */
+.ngm-coop canvas { touch-action:pan-y; }   /* vertical swipes scroll the page; sideways ones show the two-finger message */
+.ngm-coop-msg { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:24px;
+  background:rgba(15,59,42,.55); color:#fbf8f1; font:600 17px/1.3 system-ui, sans-serif; text-align:center;
+  pointer-events:none; opacity:0; transition:opacity .3s; }
+.ngm-coop-msg.ngm-on { opacity:1; }
 @media (prefers-reduced-motion: reduce) { .ngm-pulse { animation:none; opacity:0; } }
 .ngm-card { position:absolute; left:0; top:0; box-sizing:border-box; width:min(300px, calc(100% - 16px)); padding:36px 28px 28px;
   background:#f9f6ee; color:#111; text-align:center; box-shadow:0 10px 30px rgba(20,90,60,.18); pointer-events:auto;
@@ -538,6 +548,10 @@
     // parts of the map covered by overlays (e.g. a form panel), from CSS custom properties on the map element:
     // --map-inset-left / -right / -top / -bottom, in px. The map frames and clamps to the visible area.
     let ins = { l:0, r:0, t:0, b:0 };
+    // phone mode: a touch screen and a narrow map. Cooperative gestures only when the page asks for them.
+    const coarse = matchMedia('(pointer: coarse)'), coop = d.gestures === 'cooperative';
+    let compact = false, fitMpp = Infinity;
+    if (coop) el.classList.add('ngm-coop');
     let slack = { l:0, r:0, t:0, b:0 };            // how far setView() may leave the view past the data edge
     function readInsets() {
       const cs = getComputedStyle(el), n = p => Math.max(0, parseFloat(cs.getPropertyValue(p)) || 0);
@@ -554,6 +568,7 @@
       view.cy = Math.min(y1 + slack.t, Math.max(y0 - slack.b, view.cy));
       // slack only ever shrinks: a view handed over past the edge eases back in as the visitor moves it
       slack = { l:Math.max(0, x0 - view.cx), r:Math.max(0, view.cx - x1), b:Math.max(0, y0 - view.cy), t:Math.max(0, view.cy - y1) };
+      el.classList.toggle('ngm-notags', compact && view.mpp > fitMpp / 1.8);
       if (zoomIn) { zoomIn.disabled = view.mpp <= MIN_MPP * 1.001; zoomOut.disabled = view.mpp >= maxMpp * 0.999; }
     }
     function fitFrame() {
@@ -561,11 +576,12 @@
         // fit every marker, leaving room around the edges and for the tags, which sit to the right
         const xs = markers.map(m => m.w[0]), ys = markers.map(m => m.w[1]);
         const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-        const PAD = 48, TAG = 138;
+        const PAD = compact ? 28 : 48, TAG = compact ? 0 : 138;   // on phones the tags are hidden, so no room for them
         const Wv = W - ins.l - ins.r, Hv = H - ins.t - ins.b;
         view.mpp = Math.max((x1 - x0) / Math.max(1, Wv - 2*PAD - TAG), (y1 - y0) / Math.max(1, Hv - 2*PAD), MIN_MPP) / cfg.zoom;
         view.cx = (x0 + x1) / 2 + TAG/2 * view.mpp - (ins.l - ins.r) / 2 * view.mpp;
         view.cy = (y0 + y1) / 2 + (ins.t - ins.b) / 2 * view.mpp;
+        fitMpp = view.mpp;
         return;
       }
       const f = FRAMES[cfg.frame] || FRAMES.city, Wv = W - ins.l - ins.r, Hv = H - ins.t - ins.b;
@@ -573,6 +589,7 @@
       // centre the frame in the visible area, not under an overlay
       view.cx = (f.x0 + f.x1) / 2 - (ins.l - ins.r) / 2 * view.mpp;
       view.cy = (f.y0 + f.y1) / 2 + (ins.t - ins.b) / 2 * view.mpp;
+      fitMpp = view.mpp;
     }
     // zoom about a screen point, keeping the world point under it fixed
     function zoomAt(mpp, sx, sy) {
@@ -587,6 +604,8 @@
       if (!r.width || !r.height) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = r.width; H = r.height;
+      compact = coarse.matches && W < 600;
+      el.classList.toggle('ngm-compact', compact);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       readInsets();
@@ -637,7 +656,7 @@
       if (!pts.has(e.pointerId)) return;
       // a click on the map (no drag) closes the info card
       const [x, y] = local(e);
-      if (drag && pts.size === 1 && Math.hypot(x - drag.x, y - drag.y) < 5) { if (picker) pick(x, y); else closeCard(); }
+      if (e.type !== 'pointercancel' && drag && pts.size === 1 && Math.hypot(x - drag.x, y - drag.y) < 5) { if (picker) pick(x, y); else closeCard(); }
       pts.delete(e.pointerId); startGesture();
       if (e.pointerType === 'touch' && !pts.size) leaveLens();
     };
@@ -652,6 +671,9 @@
         view.mpp = Math.min(maxMpp, Math.max(MIN_MPP, pinch.mpp * pinch.d / (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1)));
         view.cx = pinch.w[0] - (mx - W/2) * view.mpp; view.cy = pinch.w[1] + (my - H/2) * view.mpp;
         clampView(); schedule(); hideHint();
+      } else if (drag && coop && e.pointerType === 'touch') {
+        // one finger on a cooperative map: leave it for the page to scroll, and say how to move the map
+        if (Math.hypot(p[0] - drag.x, p[1] - drag.y) > 12) showCoopMsg();
       } else if (drag) {
         view.cx = drag.cx - (p[0] - drag.x) * view.mpp;
         view.cy = drag.cy + (p[1] - drag.y) * view.mpp;
@@ -659,6 +681,15 @@
         if (Math.hypot(p[0] - drag.x, p[1] - drag.y) > 5) hideHint();
       }
     });
+
+    // cooperative gestures: a short message when someone drags with one finger, and two fingers never scroll the page
+    let coopMsg = null, coopTimer = 0;
+    function showCoopMsg() {
+      if (!coopMsg) coopMsg = el.appendChild(Object.assign(document.createElement('div'), { className:'ngm-coop-msg', textContent:'Use two fingers to move the map' }));
+      coopMsg.classList.add('ngm-on');
+      clearTimeout(coopTimer); coopTimer = setTimeout(() => coopMsg.classList.remove('ngm-on'), 1400);
+    }
+    if (coop) el.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive:false });
 
     // ---------- zoom buttons ----------
     let zoomIn = null, zoomOut = null;
@@ -676,7 +707,7 @@
     }
     // hint beside the zoom buttons; it fades once the visitor has panned or pinched the map
     const hint = d.hint === 'off' ? null
-      : el.appendChild(Object.assign(document.createElement('div'), { className:'ngm-hint', textContent:d.hint || 'Drag to move the map' }));
+      : el.appendChild(Object.assign(document.createElement('div'), { className:'ngm-hint', textContent:d.hint || (coop && coarse.matches ? 'Use two fingers to move the map' : 'Drag to move the map') }));
     const hideHint = () => { if (hint) hint.classList.add('ngm-gone'); };
     let anim = 0;
     function animateZoom(target) {
